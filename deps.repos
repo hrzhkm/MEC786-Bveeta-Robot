@@ -1,0 +1,7 @@
+# Third-party sources not stored in this repo.
+# Fetch with:  pixi run deps
+repositories:
+  audio_common:
+    type: git
+    url: https://github.com/ros-drivers/audio_common.git
+    version: d91fb78ef285c486303406ddfcbcf269e02ab7c4  # ros2 branch, pinned

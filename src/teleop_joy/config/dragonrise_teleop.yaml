@@ -1,0 +1,11 @@
+/**:
+  ros__parameters:
+    axis_linear:
+      x: 1
+    scale_linear:
+      x: 0.5
+    axis_angular:
+      yaw: 0
+    scale_angular:
+      yaw: 1.0
+    require_enable_button: false   # Benarkan pergerakan tanpa perlu tekan L1

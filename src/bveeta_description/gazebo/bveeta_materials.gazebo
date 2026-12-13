@@ -1,0 +1,119 @@
+<?xml version="1.0" ?>
+<robot name="bveeta" xmlns:xacro="http://www.ros.org/wiki/xacro" >
+
+<xacro:property name="body_color" value="Gazebo/DarkGrey" />
+<xacro:property name="wheel_color" value="Gazebo/Black" />
+<xacro:property name="lidar_base_color" value="Gazebo/Black" />
+<xacro:property name="lidar_top_color" value="Gazebo/Blue" />
+<xacro:property name="caster_color" value="Gazebo/Grey" />
+
+<!--  ##########  BODY COLOR  ##########  -->
+<gazebo reference="base_link">
+  <material>${body_color}</material>
+</gazebo>
+
+<gazebo reference="imu">
+  <material>${body_color}</material>
+</gazebo>
+
+<gazebo reference="camera">
+  <material>${body_color}</material>
+</gazebo>
+
+<!--  ##########  WHEEL COLOR  ##########  -->
+<gazebo reference="wheel_right">
+  <material>${wheel_color}</material>
+</gazebo>
+
+<gazebo reference="wheel_left">
+  <material>${wheel_color}</material>
+</gazebo>
+
+<!--  ##########  CASTER COLOR  ##########  -->
+<gazebo reference="caster">
+  <material>${caster_color}</material>
+</gazebo>
+
+<!--  ##########  LIDAR COLOR  ##########  -->
+<gazebo reference="lidar_body">
+  <material>${lidar_base_color}</material>
+</gazebo>
+
+<gazebo reference="lidar_motorend">
+  <material>${lidar_top_color}</material>
+</gazebo>
+
+<gazebo reference="lidar_bottom">
+  <material>${lidar_top_color}</material>
+</gazebo>
+
+<gazebo reference="lidar">
+  <material>${lidar_top_color}</material>
+</gazebo>
+
+<!--  ##########  LIDAR SENSOR (GAZEBO CLASSIC)  ##########  -->
+  <gazebo reference="lidar">
+    <sensor type="ray" name="ydlidar">
+      <pose>0 0 0 0 0 0</pose>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <update_rate>10</update_rate>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>720</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.10</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+      </ray>
+      <plugin name="gazebo_ros_ydlidar_controller" filename="libgazebo_ros_ray_sensor.so">
+        <ros>
+          <remapping>~/out:=/scan</remapping>
+          <qos>
+            <topic name="/scan">
+              <publisher>
+                <reliability>reliable</reliability>
+              </publisher>
+            </topic>
+          </qos>
+        </ros>
+        <output_type>sensor_msgs/LaserScan</output_type>
+        <frame_name>lidar</frame_name>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+<!--  ##########  CAMERA SENSOR  ##########  -->
+<gazebo reference="camera">
+  <sensor type="camera" name="camera">
+    <always_on>true</always_on>
+    <update_rate>30.0</update_rate>
+    <topic>/camera/image_raw</topic>
+    <camera name="head">
+      <horizontal_fov>0.9337511</horizontal_fov>
+      <image>
+        <width>640</width>
+        <height>480</height>
+        <format>R8G8B8</format>
+      </image>
+      <clip>
+        <near>0.02</near>
+        <far>300</far>
+      </clip>
+      <noise>
+        <type>gaussian</type>
+        <mean>0.0</mean>
+        <stddev>0.007</stddev>
+      </noise>
+    </camera>
+  </sensor>
+</gazebo>
+
+</robot>

@@ -1,0 +1,20 @@
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+
+# colcon output
+build/
+install/
+log/
+
+# third-party sources fetched from deps.repos
+src/audio_common/
+
+# secrets
+.env
+
+# misc
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,2 @@
+Source: https://github.com/SeanZsya/gz_sim_models/tree/d3f20616aa55a398483dd92f189db2b8af3dacec/iscas_museum
+Downloaded model assets without modification.
