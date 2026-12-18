@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
 		'vosk_node = speech_recognition.vosk_node:main',
+		'stt_node = speech_recognition.stt_node:main',
         ],
     },
 )
