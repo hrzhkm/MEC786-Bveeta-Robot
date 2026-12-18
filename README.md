@@ -12,6 +12,8 @@ pixi run deps         # fetch third-party sources listed in deps.repos
 pixi run build        # colcon build
 ```
 
+`pixi run build` needs YDLidar-SDK installed first: see [External dependencies](#external-dependencies).
+
 Robot SBC (linux-aarch64): use the lighter env with `-e robot`, e.g. `pixi run -e robot build`.
 
 ## Daily use
@@ -64,6 +66,36 @@ export XIAOZHI_MCP_TOKEN="..."
 
 then `source .env` before running the script.
 
-## Hardware notes
+## External dependencies
 
-- `ydlidar_ros2_driver` needs [YDLidar-SDK](https://github.com/YDLIDAR/YDLidar-SDK) installed to `/usr/local`.
+Things pixi does not install. Do these once per machine.
+
+### YDLidar-SDK (needed to build `ydlidar_ros2_driver`)
+
+Install it before `pixi run build`, or the build fails at `find_package(ydlidar_sdk)`.
+
+```bash
+git clone https://github.com/YDLIDAR/YDLidar-SDK.git ~/YDLidar-SDK
+cd ~/YDLidar-SDK && mkdir build && cd build
+cmake .. -DCMAKE_POLICY_VERSION_MINIMUM=3.5   # the SDK asks for CMake 2.8, which CMake 4 rejects without this
+make
+sudo make install                             # installs to /usr/local
+```
+
+Check: `ls /usr/local/include/ydlidar_config.h` prints the path.
+
+### Vosk speech model (needed by `vosk_node`)
+
+```bash
+mkdir -p ~/vosk_models && cd ~/vosk_models
+curl -LO https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+unzip vosk-model-small-en-us-0.15.zip
+```
+
+`stt_node` needs no manual step: it downloads its model (~50 MB) from Hugging Face on first run.
+
+### Adding another third-party ROS package
+
+1. Add it to `deps.repos` (name, git url, pinned commit), like the `audio_common` entry.
+2. Add `src/<name>/` to `.gitignore`.
+3. Run `pixi run deps`, then `pixi run build`.
