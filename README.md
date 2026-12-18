@@ -27,9 +27,22 @@ ros2 launch bveeta_description classic_gazebo.launch.py
 |---|---|
 | `pixi run build` | `colcon build --symlink-install` |
 | `pixi run sim` | build, then Gazebo with Bveeta (Mac) |
+| `pixi run nav` | build, then Gazebo + Nav2 + RViz + voice waypoints in one terminal (Mac) |
 | `pixi run rviz` | RViz (Mac) |
 | `pixi run clean` | delete build/install/log |
 | `pixi run deps` | fetch `deps.repos` sources into `src/` |
+
+### Voice navigation in one command
+
+```bash
+pixi run nav
+```
+
+1. Wait for RViz, then click **2D Pose Estimate** at the robot's pose on the map.
+2. Wait for `Voice navigation ready` in the terminal.
+3. Say "Go to Kitchen" (also: Home, Gallery, Wall).
+
+Ctrl+C stops everything. The nodes are listed in `src/bveeta_description/launch/voice_nav.launch.py`.
 
 ## Layout
 

@@ -58,3 +58,4 @@ deps = "vcs import src < deps.repos"
 [feature.desktop.tasks]
 sim = { cmd = "bash -c 'source install/setup.bash && ros2 launch bveeta_description classic_gazebo.launch.py'", depends-on = ["build"] }
 rviz = "rviz2"
+nav = { cmd = "bash -c 'source install/setup.bash && ros2 launch bveeta_description voice_nav.launch.py'", depends-on = ["build"] }
