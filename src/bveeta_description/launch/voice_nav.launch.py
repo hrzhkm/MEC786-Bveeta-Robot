@@ -32,7 +32,7 @@ def generate_launch_description():
                  nav2, 'rviz', 'nav2_default_view.rviz')]),
         Node(package='speech_synthesis', executable='speech_synthesis_node',
              parameters=[{'speak_on_startup': False}], output='screen'),
-        Node(package='speech_recognition', executable='vosk_node',
+        Node(package='speech_recognition', executable='stt_node',
              output='screen'),
         # waypoint_node itself waits for Nav2 to become active
         Node(package='waypoint', executable='waypoint_node', output='screen',

@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
             'speech_synthesis_node = speech_synthesis.speech_synthesis_node:main',
+            'tts_node = speech_synthesis.tts_node:main',
         ],
     },
 )

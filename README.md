@@ -94,6 +94,22 @@ unzip vosk-model-small-en-us-0.15.zip
 
 `stt_node` needs no manual step: it downloads its model (~50 MB) from Hugging Face on first run.
 
+### Multilingual TTS model (needed by `tts_node`, Mac only)
+
+`tts_node` speaks with [Scicom-intl/Multilingual-TTS-1.7B-Base](https://huggingface.co/Scicom-intl/Multilingual-TTS-1.7B-Base). Its audio decoder is a gated model, so log in once:
+
+1. Open https://huggingface.co/neuphonic/neucodec and accept the access terms.
+2. Create a read token at https://huggingface.co/settings/tokens.
+3. Run `pixi run hf auth login` and paste the token.
+
+Then run it in place of `speech_synthesis_node` (same `/speech_synthesis/text` topic):
+
+```bash
+ros2 run speech_synthesis tts_node --ros-args -p speaker:=husein
+```
+
+First run downloads ~7 GB. On an M3 it takes about 10 seconds to generate one short sentence, so `pixi run nav` still uses the instant macOS `say` voice.
+
 ### Adding another third-party ROS package
 
 1. Add it to `deps.repos` (name, git url, pinned commit), like the `audio_common` entry.

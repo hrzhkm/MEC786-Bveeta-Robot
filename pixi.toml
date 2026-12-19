@@ -46,6 +46,7 @@ ros-humble-nav2-map-server = ">=1.1.20,<2"
 ros-humble-navigation2 = ">=1.1.20,<2"
 ros-humble-nav2-bringup = ">=1.1.20,<2"
 ros-humble-nav2-simple-commander = ">=1.1.20,<2"
+pytorch = ">=2.12.0,<3"
 
 [environments]
 default = ["desktop"]          # Mac:   pixi shell
@@ -61,3 +62,8 @@ deps = "vcs import src < deps.repos"
 sim = { cmd = "bash -c 'source install/setup.bash && ros2 launch bveeta_description classic_gazebo.launch.py'", depends-on = ["build"] }
 rviz = "rviz2"
 nav = { cmd = "bash -c 'source install/setup.bash && ros2 launch bveeta_description voice_nav.launch.py'", depends-on = ["build"] }
+
+[feature.desktop.pypi-dependencies]
+transformers = ">=4.57"
+neucodec = ">=0.0.6, <0.0.7"
+torchao = "==0.17.0"
