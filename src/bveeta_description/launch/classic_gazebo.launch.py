@@ -20,11 +20,16 @@ def generate_launch_description():
         description='Full path to world file to load'
     )
     world = LaunchConfiguration('world')
+    separation_arg = DeclareLaunchArgument(
+        'wheel_separation', default_value='0.1786',
+        description='Track width used by the diff_drive plugin [m]'
+    )
 
     # Process Xacro menggunakan Command substitution
     xacro_file = os.path.join(pkg_bveeta_desc, 'urdf', 'bveeta.xacro')
     robot_description_config = ParameterValue(
-        Command(['xacro ', xacro_file]),
+        Command(['xacro ', xacro_file, ' wheel_separation:=',
+                 LaunchConfiguration('wheel_separation')]),
         value_type=str
     )
 
@@ -95,6 +100,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         world_arg,
+        separation_arg,
         set_model_path,
         set_model_db,
         set_qt_platform,

@@ -46,6 +46,45 @@ pixi run nav
 
 Ctrl+C stops everything. The nodes are listed in `src/bveeta_description/launch/voice_nav.launch.py`.
 
+## Assignment 1: simulation experiments
+
+Report: `report/report.pdf`. Raw data: `results/`. Maps: `maps/museum_cartographer.*`, `maps/museum_slam_toolbox.*`.
+
+Run every command inside `pixi shell` with `source install/setup.zsh`, from the workspace root.
+
+```bash
+# Simulator without a window (leave out gui:=false to see it)
+ros2 launch bveeta_description classic_gazebo.launch.py gui:=false
+
+# Track width calibration (argument = value used by the plugin)
+python scripts/assignment1/calibrate.py 0.1786
+
+# E2: label, speed, repeats. For the "original" rows launch with wheel_separation:=0.15323
+python scripts/assignment1/square_test.py calibrated 0.1 3
+
+# E3: record one bag, then replay it to each SLAM method (stop the simulator first)
+ros2 bag record -o bags/museum_run1 /scan /odom /tf /tf_static /ground_truth
+python scripts/assignment1/map_route.py
+python scripts/assignment1/restamp_bag.py bags/museum_run1   # clock on replay = simulation time
+python scripts/assignment1/slam_eval.py cartographer bags/museum_run1
+python scripts/assignment1/slam_eval.py slam_toolbox bags/museum_run1
+
+# E4 and E5: restart the simulator, start Nav2, then run the goals (E5: bveeta_nav2_params-inflation025.yaml,
+# new simulator for each run, labels e5_run1 to e5_run3, 1 repeat)
+ros2 launch nav2_bringup bringup_launch.py use_sim_time:=true use_composition:=False \
+  map:=$PWD/maps/museum_slam_toolbox.yaml params_file:=$PWD/config/bveeta_nav2_params-simulation.yaml
+rviz2 -d src/bveeta_description/rviz/nav.rviz
+python scripts/assignment1/nav_test.py e4_inflation055 3
+
+# Tables and figures (needs numpy scipy matplotlib pillow pyyaml), then the PDF
+python scripts/assignment1/analyse.py
+cd report && tectonic report.tex
+```
+
+Video of mapping and navigation: `report/video/MEC786_A1_video.mp4`.
+
+The macOS build of `cartographer_node` aborts at start-up because it registers flags twice; `slam_eval.py` works around this with `tools/gflags_shim.cpp`.
+
 ## Layout
 
 ```

@@ -1,0 +1,7 @@
+{
+ "method": "cartographer",
+ "bag_wall_s": 265.0,
+ "cpu_s": 36.2,
+ "cpu_percent_of_core": 13.7,
+ "peak_rss_mb": 81.4
+}

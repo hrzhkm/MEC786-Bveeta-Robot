@@ -1,0 +1,5 @@
+digraph { nodesep=0.12; ranksep=0.32;
+node [shape=ellipse, fontname="Times", fontsize=13]; edge [fontname="Helvetica", fontsize=14, arrowsize=0.7];
+map -> odom [label=" amcl / SLAM"]; odom -> base_footprint [label=" diff_drive"]; base_footprint -> base_link [label=" robot_state_publisher"];
+base_link -> {wheel_left wheel_right lidar_body imu camera caster}; lidar_body -> {lidar_motorend lidar_bottom}; lidar_bottom -> lidar;
+}

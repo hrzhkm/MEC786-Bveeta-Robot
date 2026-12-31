@@ -14,6 +14,24 @@ from std_msgs.msg import String
 
 SPEED_MPS = 0.40  # Set navigation speed limit here: greater than 0, up to 0.40 m/s.
 
+# Map-frame (x, y) in metres, visited in this order.
+WAYPOINTS = {
+    'Home': (0.0, 0.0),
+    'Kitchen': (-5.87439489364624, -0.5915355682373047),
+    'Gallery': (-6.508431911468506, -6.643113136291504),
+    'Wall': (5.757129669189453, 7.870125770568848),
+}
+
+
+def make_goal_pose(navigator, x, y):
+    pose = PoseStamped()
+    pose.header.frame_id = 'map'
+    pose.header.stamp = navigator.get_clock().now().to_msg()
+    pose.pose.position.x = x
+    pose.pose.position.y = y
+    pose.pose.orientation.w = 1.0
+    return pose
+
 
 def distance_between(start, end):
     return math.hypot(end.x - start.x, end.y - start.y)
@@ -107,51 +125,8 @@ def main():
     # wait for nav2 to fully activate
     navigator.waitUntilNav2Active()
 
-    # Define Waypoint Goals
-    goal_poses = []
-
-    # Waypoint 1 - Home position
-    goal_pose1 = PoseStamped()
-    goal_pose1.header.frame_id = 'map'
-    goal_pose1.header.stamp = navigator.get_clock().now().to_msg()
-    goal_pose1.pose.position.x = 0.0
-    goal_pose1.pose.position.y = 0.0
-    goal_pose1.pose.orientation.w = 1.0
-    goal_pose1.pose.orientation.z = 0.0
-    goal_poses.append(goal_pose1)
-
-    # Waypoint 2 - Kitchen
-    goal_pose2 = PoseStamped()
-    goal_pose2.header.frame_id = 'map'
-    goal_pose2.header.stamp = navigator.get_clock().now().to_msg()
-    goal_pose2.pose.position.x = -5.87439489364624
-    goal_pose2.pose.position.y = -0.5915355682373047
-    goal_pose2.pose.orientation.w = 1.0
-    goal_pose2.pose.orientation.z = 0.0
-    goal_poses.append(goal_pose2)
-
-
-    # Waypoint 3 - Gallery
-    goal_pose3 = PoseStamped()
-    goal_pose3.header.frame_id = 'map'
-    goal_pose3.header.stamp = navigator.get_clock().now().to_msg()
-    goal_pose3.pose.position.x = -6.508431911468506
-    goal_pose3.pose.position.y = -6.643113136291504
-    goal_pose3.pose.orientation.w = 1.0
-    goal_pose3.pose.orientation.z = 0.0
-    goal_poses.append(goal_pose3)
-
-    # Waypoint 4 - Wall
-    goal_pose4 = PoseStamped()
-    goal_pose4.header.frame_id = 'map'
-    goal_pose4.header.stamp = navigator.get_clock().now().to_msg()
-    goal_pose4.pose.position.x = 5.757129669189453
-    goal_pose4.pose.position.y = 7.870125770568848
-    goal_pose4.pose.orientation.w = 1.0
-    goal_pose4.pose.orientation.z = 0.0
-    goal_poses.append(goal_pose4)
-
-    names = ['Home', 'Kitchen', 'Gallery', 'Wall']
+    names = list(WAYPOINTS)
+    goal_poses = [make_goal_pose(navigator, x, y) for x, y in WAYPOINTS.values()]
     for index in range(1, len(goal_poses)):
         distance = distance_between(
             goal_poses[index - 1].pose.position, goal_poses[index].pose.position)

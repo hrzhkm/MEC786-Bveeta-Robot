@@ -1,0 +1,4 @@
+run,success,time_s,path_m,final_err_m
+1,0,nan,nan,nan
+2,0,246.02,58.608,0.2370
+3,0,107.62,0.571,8.0330

@@ -1,0 +1,7 @@
+{
+ "method": "slam_toolbox",
+ "bag_wall_s": 265.0,
+ "cpu_s": 13.2,
+ "cpu_percent_of_core": 5.0,
+ "peak_rss_mb": 33.3
+}

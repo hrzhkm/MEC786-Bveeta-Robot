@@ -1,11 +1,23 @@
 <?xml version="1.0" ?>
 <robot name="bveeta" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
+	<!-- Effective track width L, calibrated with scripts/assignment1/calibrate.py (CAD mid-planes: 0.1696 m) -->
+	<xacro:arg name="wheel_separation" default="0.1786"/>
+
 	<xacro:include filename="$(find bveeta_description)/urdf/materials.xacro" />
 	
 	<xacro:include filename="$(find bveeta_description)/gazebo/bveeta_materials.gazebo" />
 	<xacro:include filename="$(find bveeta_description)/gazebo/bveeta_physics.gazebo" />
 	<xacro:include filename="$(find bveeta_description)/gazebo/bveeta_plugins.gazebo" />
+
+	<!-- Projection of the robot on the floor -->
+	<link name="base_footprint"/>
+
+	<joint name="base_footprint_joint" type="fixed">
+		<origin rpy="0 0 0" xyz="0 0 0"/>
+		<parent link="base_footprint"/>
+		<child link="base_link"/>
+	</joint>
 
 	<link name="base_link">
 		<inertial>
@@ -218,7 +230,7 @@
 	</link>
 
 	<joint name="motor_right" type="continuous">
-		<origin rpy="0 0 0" xyz="0.0325 -0.0793 0.03245"/>
+		<origin rpy="0 0 0" xyz="0.0325 -0.07393 0.03245"/>
 		<parent link="base_link"/>
 		<child link="wheel_right"/>
 		<axis xyz="0 1 0"/>

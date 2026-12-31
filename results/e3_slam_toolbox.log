@@ -1,0 +1,32 @@
+[INFO] [1798729746.368183480] [slam_toolbox]: Node using stack size 40000000
+[INFO] [1798729746.607562272] [slam_toolbox]: Using solver plugin solver_plugins::CeresSolver
+[INFO] [1798729746.607681147] [slam_toolbox]: CeresSolver: Using SCHUR_JACOBI preconditioner.
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1798729749.644454384] [rosbag2_storage]: Opened database 'bags/museum_run1/museum_run1_0.db3' for READ_ONLY.
+[INFO] [1798729749.644526926] [rosbag2_player]: Set rate to 1
+[INFO] [1798729749.666175854] [rosbag2_player]: Adding keyboard callbacks.
+[INFO] [1798729749.666227187] [rosbag2_player]: Press SPACE for Pause/Resume
+[INFO] [1798729749.666239521] [rosbag2_player]: Press CURSOR_RIGHT for Play Next Message
+[INFO] [1798729749.666248979] [rosbag2_player]: Press CURSOR_UP for Increase Rate 10%
+[INFO] [1798729749.666258563] [rosbag2_player]: Press CURSOR_DOWN for Decrease Rate 10%
+[INFO] [1798729749.666548770] [rosbag2_storage]: Opened database 'bags/museum_run1/museum_run1_0.db3' for READ_ONLY.
+[WARN] [1798729749.667226436] [tf2_buffer]: Detected jump back in time. Clearing TF buffer.
+Registering sensor: [Custom Described Lidar]
+[INFO] [1798729869.889851019] [slam_toolbox]: Message Filter dropping message: frame 'lidar' at time 139.973 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1798729921.507205262] [slam_toolbox]: Message Filter dropping message: frame 'lidar' at time 191.620 for reason 'discarding message because the queue is full'
+[INFO] [1798730020.608361038] [map_saver]: 
+	map_saver lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1798730020.608514413] [map_saver]: Creating
+[INFO] [1798730020.608584246] [map_saver]: Configuring
+[INFO] [1798730020.612262241] [map_saver]: Saving map from 'map' topic to 'maps/museum_slam_toolbox' file
+[WARN] [1798730020.612315366] [map_saver]: Free threshold unspecified. Setting it to default value: 0.250000
+[WARN] [1798730020.612327491] [map_saver]: Occupied threshold unspecified. Setting it to default value: 0.650000
+[WARN] [1798730020.615967736] [map_io]: Image format unspecified. Setting it to: pgm
+[INFO] [1798730020.616070152] [map_io]: Received a 379 X 440 map @ 0.05 m/pix
+[INFO] [1798730020.633913503] [map_io]: Writing map occupancy data to maps/museum_slam_toolbox.pgm
+[INFO] [1798730020.634968251] [map_io]: Writing map metadata to maps/museum_slam_toolbox.yaml
+[INFO] [1798730020.635073209] [map_io]: Map saved
+[INFO] [1798730020.635222668] [map_saver]: Map saved successfully
+[INFO] [1798730020.635981875] [map_saver]: Destroying
+[INFO] [1798730021.030387826] [rclcpp]: signal_handler(SIGINT/SIGTERM)

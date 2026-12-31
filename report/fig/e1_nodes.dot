@@ -1,0 +1,11 @@
+digraph { rankdir=LR; nodesep=0.45; ranksep=0.35; fontname="Times"; 
+node [shape=ellipse, fontname="Helvetica", fontsize=19, style=filled, fillcolor="#e8f0f8", color="#0b62a4"];
+edge [fontname="Helvetica", fontsize=17, arrowsize=0.7];
+script [label="goal script"]; bt [label="bt_navigator"]; plan [label="planner_server"]; ctrl [label="controller_server"];
+smooth [label="velocity_smoother"]; gz [label="Gazebo\n(robot, LiDAR)", fillcolor="#fbeadd", color="#d1600a"];
+map [label="map_server"]; amcl [label="amcl"];
+script -> bt [label="goal"]; bt -> plan [label="get path"]; bt -> ctrl [label="follow path"];
+ctrl -> smooth [label="/cmd_vel_nav"]; smooth -> gz [label="/cmd_vel"];
+map -> amcl [label="/map"]; map -> plan [label="/map"];
+gz -> amcl [label="/scan", constraint=false]; gz -> ctrl [label="/scan, /odom", constraint=false];
+}
