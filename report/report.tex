@@ -1,0 +1,319 @@
+\documentclass[journal]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,amsmath,siunitx,cite,url}
+\newcommand{\studentid}{2026658448}
+
+\renewcommand{\arraystretch}{1.15}
+\begin{document}
+\title{Simulation-Based Mapping and Navigation of a\\ Differential-Drive Robot with ROS~2 Humble}
+\author{MUHAMMAD HARIZ HAKIM BIN ZAKARIA~(\studentid)%
+\thanks{MEC786 Embedded Microprocessors and Real-Time Systems, Assignment 1, December 2026.}}
+\markboth{MEC786 Assignment 1}{Muhammad Hariz Hakim: Mapping and Navigation of a Differential-Drive Robot}
+\maketitle
+
+\begin{abstract}
+A differential-drive robot needs a correct model, a good map and a well-tuned navigation stack before it is safe to drive. This report builds and tests these three parts in simulation for the MEC786 course robot, with ROS~2 Humble, Gazebo Classic and a museum world. Every result is scored against ground truth. Checking the supplied model showed a misplaced wheel joint and a track width 14\% too small. A spin test gave an effective track of 0.1786~m, which reduced the odometry error after a 2~m square from about 1.5~m to 0.074~m at 0.1~m/s and 0.029~m at 0.2~m/s. Cartographer and slam\_toolbox then mapped the museum from the same recording, with mean wall errors of 0.025~m and 0.019~m and 13.7\% and 5.0\% of one processor core. On the slam\_toolbox map, Nav2 reached 30 of 30 goals with a mean true position error of 0.19~m. Reducing the costmap inflation radius from 0.55~m to 0.25~m shortened the paths by only 1.0\% and made one leg fail in every run: the robot hit a display base below the LiDAR beam, and Nav2 twice reported success 8.2~m from the goal. Inflation therefore also protects against obstacles that the LiDAR cannot see, and navigation tests should not rely on the robot's own estimate.
+\end{abstract}
+\begin{IEEEkeywords}
+ROS~2, differential drive, odometry calibration, SLAM, Nav2, Gazebo.
+\end{IEEEkeywords}
+\section{Introduction}
+\IEEEPARstart{M}{obile} robots are cheap to break and slow to test. A wrong sign in a wheel controller, a wrong track width or an unsafe costmap can be found in a simulator in minutes, without a charged battery, a free room or a repaired robot. A simulator also gives something the real robot cannot: the exact pose of the robot at every instant, so that odometry, mapping and navigation errors can be measured directly and not only judged by eye.
+
+This report uses that advantage on the MEC786 course robot, a small differential-drive platform with a 2-D LiDAR. The robot is modelled in URDF, simulated in Gazebo Classic in a museum world of about $19\times22$~m, and controlled with ROS~2 Humble. The objectives are:
+\begin{enumerate}
+\item to build and check a kinematic and geometric model of the robot (E1);
+\item to measure wheel odometry against ground truth on a 2~m square at two speeds (E2);
+\item to map the same recorded data with two SLAM methods and compare the maps with the true geometry (E3);
+\item to measure how reliably and how accurately Nav2 reaches ten goals and a waypoint route (E4);
+\item to change one Nav2 parameter and measure its effect (E5).
+\end{enumerate}
+
+The contributions are:
+\begin{itemize}
+\item two faults found in the supplied robot model, namely a misplaced right wheel joint and a track width that is too small, together with a spin-test calibration that corrects the track width;
+\item a mapping comparison scored against the museum mesh cut at LiDAR height, not against a second map;
+\item a scripted, repeatable navigation benchmark that scores every goal with ground truth instead of the robot's own estimate.
+\end{itemize}
+
+\section{Related Work}
+\subsection{Middleware and simulation}
+ROS~2 replaces the custom transport of ROS~1 with DDS and adds quality-of-service settings and managed node life cycles \cite{ros2}. Both matter here: the static transforms and the map are latched topics, and all Nav2 servers are life-cycle nodes. Gazebo \cite{gazebo} couples a rigid-body physics engine with simulated sensors. Its plugins publish the same message types as the real drivers, so the software above \texttt{/scan}, \texttt{/odom} and \texttt{/cmd\_vel} does not know whether it runs on a robot.
+
+\subsection{Two-dimensional SLAM}
+Two families dominate 2-D LiDAR SLAM. Particle filter methods such as GMapping \cite{gmapping} keep a set of trajectory hypotheses, each with its own map. They are simple and robust in small rooms, but memory grows with the number of particles, and a loop can only be closed if a particle close to the true trajectory has survived. Graph-based methods \cite{graphslam} keep one trajectory as a graph of poses linked by scan-matching constraints. When a place is recognised, a new constraint is added and the whole graph is optimised again, so past poses can be corrected.
+
+Both methods compared in this report are graph-based but differ in the front end. Cartographer \cite{carto} matches each scan to a small local submap with a Ceres-based matcher, and searches for loop closures between scans and finished submaps with a branch-and-bound search. slam\_toolbox \cite{stb} extends the Karto approach: it matches scans to a buffer of recent scans by correlation, and keeps the raw scans in the graph, which is solved with sparse pose adjustment \cite{spa} or Ceres. slam\_toolbox processes a scan only after a minimum travel, which lowers its computing load.
+
+\subsection{Navigation}
+Nav2 \cite{nav2} splits navigation into planner, controller, behaviour and smoother servers that are coordinated by a behaviour tree. The world is represented by layered costmaps \cite{layered}, in which a static layer, an obstacle layer and an inflation layer are combined. The inflation layer decides how strongly the planner avoids walls, and is the subject of E5. The default local controller, DWB, descends from the dynamic window approach \cite{dwa}: it samples velocity pairs that the robot can reach, simulates them forward and scores the trajectories.
+
+\subsection{Odometry calibration}
+Borenstein and Feng \cite{umbmark} showed that the systematic odometry error of a differential-drive robot comes mainly from unequal wheel diameters and an uncertain effective wheelbase, and that it is seen best by driving a square in both directions. The square test in E2 follows this idea in one direction. The calibration in this work is simpler because ground truth is available: the track width is obtained from on-the-spot rotations in both directions.
+
+\section{System Model}
+\label{sec:model}
+\subsection{Kinematics}
+Let $R$ be the wheel radius, $L$ the track width, and $\dot\varphi_R$, $\dot\varphi_L$ the angular speeds of the right and left wheels. With rolling and no slip the wheel rim speeds are $v_R=R\dot\varphi_R$ and $v_L=R\dot\varphi_L$. The forward kinematics give the body velocities
+\begin{equation}
+v=\frac{v_R+v_L}{2},\qquad \omega=\frac{v_R-v_L}{L},
+\label{eq:fk}
+\end{equation}
+where $v$ is the forward speed and $\omega$ the yaw rate. The inverse kinematics, used by the drive plugin to turn \texttt{/cmd\_vel} into wheel speeds, are
+\begin{equation}
+\dot\varphi_R=\frac{1}{R}\left(v+\frac{L\,\omega}{2}\right),\qquad
+\dot\varphi_L=\frac{1}{R}\left(v-\frac{L\,\omega}{2}\right).
+\label{eq:ik}
+\end{equation}
+For a robot pose $(x,y,\theta)$ in the odometry frame and wheel displacements $\Delta s_R$, $\Delta s_L$ during one sample, odometry integrates
+\begin{equation}
+\begin{aligned}
+\Delta s&=\tfrac12(\Delta s_R+\Delta s_L),\quad \Delta\theta=(\Delta s_R-\Delta s_L)/L,\\
+x&\leftarrow x+\Delta s\cos(\theta+\Delta\theta/2),\\
+y&\leftarrow y+\Delta s\sin(\theta+\Delta\theta/2),
+\end{aligned}
+\label{eq:odom}
+\end{equation}
+and $\theta\leftarrow\theta+\Delta\theta$. Equation~(\ref{eq:odom}) shows why $L$ matters. If the software uses $L$ but the wheels behave as if the track were $L_e$, every rotation is reported with the scale error
+\begin{equation}
+\frac{\Delta\theta_{\mathrm{odom}}}{\Delta\theta_{\mathrm{true}}}=\frac{L_e}{L}.
+\label{eq:scale}
+\end{equation}
+The effective track width $L_e$ can therefore be measured by rotating on the spot and comparing the two angles.
+
+\subsection{URDF model}
+Fig.~\ref{fig:rviz} shows the model in RViz2, and Table~\ref{tab:model} lists its parameters. The xacro file describes a chassis, two driven wheels on continuous joints, a rear caster, a three-part LiDAR housing with the rotating head, an IMU board and a camera, with meshes and inertias exported from CAD. Three Gazebo plugins are attached: a differential drive with wheel-encoder odometry, a ray sensor with 720 beams over $360^\circ$ and a range of 0.10--12~m, and a joint state publisher. A fourth plugin publishes the ground-truth pose on \texttt{/ground\_truth}; it is used only to measure errors.
+
+Checking the supplied model led to four changes:
+\begin{enumerate}
+\item The right wheel joint was at $y=-0.0793$~m while the left was at $+0.07393$~m and the right wheel mesh was exported for $-0.07393$~m. The joint was corrected, which makes the robot symmetric.
+\item The drive plugin used $L=0.15323$~m, the distance between the two joint origins. These origins lie on the inner side of the wheels, not in the middle of the tyres. The wheel meshes extend from $|y|=0.0707$ to $0.0989$~m, so the wheel mid-planes are 0.1696~m apart.
+\item The plugin copied the simulator's true pose into \texttt{/odom}, because this is its default setting. It was set to integrate the wheel encoders, as the real robot does. Without this change E2 would compare ground truth with itself.
+\item A \texttt{base\_footprint} frame was added as the projection of the robot on the floor.
+\end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.86\columnwidth]{fig/e1_rviz_model.png}
+\caption{Robot model in RViz2 with its TF frames (red $x$, green $y$, blue $z$).}
+\label{fig:rviz}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Robot Model Parameters}
+\label{tab:model}
+\centering
+\begin{tabular}{lll}
+\hline
+Parameter & Value & Source\\
+\hline
+Wheel radius $R$ & 0.0325 m & CAD mesh\\
+Track, supplied model & 0.1532 m & joint origins\\
+Track, wheel mid-planes & 0.1696 m & CAD mesh\\
+Effective track $L_e$ & 0.1786 m & spin test (this work)\\
+Chassis length $\times$ width & $0.162\times0.150$ m & CAD mesh\\
+LiDAR beam height & 0.196 m & URDF\\
+LiDAR range, rate & 0.10--12 m, 10 Hz & sensor plugin\\
+\hline
+\end{tabular}
+\end{table}
+
+The effective track was then measured with~(\ref{eq:scale}). The robot turned twice on the spot in each direction at 0.5~rad/s with $L=0.1696$~m in the plugin. This gave $L_e=0.17860$~m counter-clockwise and $0.17853$~m clockwise. The two directions agree within 0.04\%, so the value $L=0.1786$~m was used in all later experiments. It is larger than the mid-plane distance because the contact between the wheel mesh and the floor is not in the middle of the tyre. A straight run gave 1.515~m of odometry for 1.508~m of true travel, a scale error of 0.5\%, and $R$ was left unchanged.
+
+\subsection{Nodes and TF tree}
+Fig.~\ref{fig:nodes} shows how the nodes work together. Gazebo takes the place of the robot: it publishes the LiDAR scan and the odometry, and it receives the velocity command. AMCL compares the scan with the map to find the robot. The planner computes a path on the map, and the controller follows it and sends the velocity back to Gazebo. During mapping, the SLAM node replaces \texttt{map\_server} and \texttt{amcl}.
+
+Fig.~\ref{fig:tf} is the TF tree recorded with \texttt{view\_frames} while Nav2 was running. Table~\ref{tab:tf} explains each frame and its publisher. The split between \texttt{map}$\to$\texttt{odom} and \texttt{odom}$\to$\texttt{base\_footprint} is important: odometry is smooth but drifts, while localisation is globally correct but may jump. The controller works in \texttt{odom}, and the planner works in \texttt{map}.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig/e1_nodes.pdf}
+\caption{Main ROS~2 nodes during navigation and how they are connected. Labels starting with ``/'' are topics; the others are action requests. TF, costmaps and recovery behaviours are left out for clarity.}
+\label{fig:nodes}
+\end{figure*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig/e1_tf_tree.pdf}
+\caption{TF tree during navigation, redrawn from the output of \texttt{tf2\_tools view\_frames}. Labels name the publisher; all frames below \texttt{base\_link} follow Table~\ref{tab:tf}.}
+\label{fig:tf}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Frames and Their Publishers}
+\label{tab:tf}
+\centering
+\begin{tabular}{p{2.0cm}p{2.75cm}p{2.75cm}}
+\hline
+Frame & Meaning & Transform from parent published by\\
+\hline
+\texttt{map} & fixed world frame of the map & root of the tree\\
+\texttt{odom} & start of the odometry & SLAM node, or AMCL in navigation\\
+\texttt{base\_footprint} & robot projected on the floor & \texttt{diff\_drive} plugin\\
+\texttt{base\_link} & chassis & \texttt{robot\_state\_ publisher} (static)\\
+\texttt{wheel\_left}, \texttt{wheel\_right} & driven wheels & \texttt{diff\_drive} and \texttt{robot\_state\_ publisher}\\
+\texttt{lidar\_body}, \texttt{lidar\_bottom}, \texttt{lidar\_motorend} & LiDAR housing parts & \texttt{robot\_state\_ publisher} (static)\\
+\texttt{lidar} & origin of \texttt{/scan} & \texttt{robot\_state\_ publisher} (static)\\
+\texttt{imu}, \texttt{camera}, \texttt{caster} & fixed parts & \texttt{robot\_state\_ publisher} (static)\\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Method}
+\label{sec:method}
+\subsection{Workspace and set-up}
+The software stack is ROS~2 Humble on macOS, with Gazebo Classic~11 as the simulator and RViz2 for visualisation. Mapping uses Cartographer and slam\_toolbox, and localisation, planning and control use Nav2. The robot is described in URDF/xacro. The experiments are automated with Python scripts, and the results are analysed with NumPy, SciPy and Matplotlib. All durations are given in simulation time.
+
+\subsection{Odometry test (E2)}
+A script drives the 2~m square clockwise, using only \texttt{/odom} for feedback: four straight sides at the test speed, each followed by a $90^\circ$ turn on the spot. Because the robot corrects itself on odometry, odometry reports an almost perfect square, and any odometry error appears as a displacement of the true robot. The end-point error is
+\begin{equation}
+e_p=\sqrt{(x_o-x_g)^2+(y_o-y_g)^2},\qquad e_\theta=\theta_o-\theta_g,
+\label{eq:err}
+\end{equation}
+where subscript $o$ is the end pose from \texttt{/odom} and $g$ the end pose from ground truth, both relative to the start pose. The test was run three times at 0.1~m/s and three times at 0.2~m/s, first with the supplied track width and then with the calibrated one.
+
+\subsection{Mapping (E3)}
+One bag was recorded with \texttt{/scan}, \texttt{/odom}, \texttt{/tf}, \texttt{/tf\_static} and \texttt{/ground\_truth}. A script drove a fixed tour at up to 0.35~m/s. The recording holds 264~s and 83~m of it: it starts in the central room, passes through every area round the central block, and ends in the south-east corner, from where the LiDAR sees the south hall that was mapped at the beginning. This gives a large loop. The last metres of the tour, back into the start room, were lost when the recorder was stopped. The computer also slept several times during the recording. The simulation stopped with it, so the message stamps are continuous, but the bag's receive times were not; they were therefore set equal to the message stamps. The bag was then replayed in real time to each method.
+
+\emph{Cartographer} used odometry and scans, no IMU, a range of 0.15--12~m, the online correlative scan matcher with a 0.1~m window, and a minimum constraint score of 0.65. \emph{slam\_toolbox} ran in asynchronous mapping mode with the Ceres solver, the same range limits, and a new scan after 0.2~m or 0.2~rad of motion. Both maps have a resolution of 0.05~m.
+
+The truth for the maps is the museum mesh cut by a horizontal plane at the height of the LiDAR beam (0.20~m). Each map was aligned with the true walls by a rigid iterative-closest-point fit of its occupied cells, so that a constant offset of the map origin is not counted as a map error. Four measures were used:
+\begin{itemize}
+\item \emph{wall error}: distance from each occupied cell to the nearest true wall;
+\item \emph{wall length and straightness}: extent of three walls along their axis, and the RMS residual of a line fitted to their cells. W1 is the north face of the central block, W2 the west face of the display block beside it, and W3 the south face of the free-standing box in the east;
+\item \emph{trajectory error}: RMS distance between the online SLAM pose and ground truth after rigid alignment, over the period covered by both methods, which also shows whether the loop was closed;
+\item \emph{CPU use}: processor time used by the SLAM processes divided by the replay time.
+\end{itemize}
+
+\subsection{Navigation (E4 and E5)}
+Nav2 used AMCL with 500--2000 particles, the NavFn planner, and the DWB controller at 20~Hz with a maximum speed of 0.40~m/s and 1.0~rad/s. Both costmaps have 0.05~m cells, a robot radius of 0.22~m and an inflation layer with a cost scaling factor of 3.0. The goal tolerance was 0.25~m and 0.25~rad.
+
+Ten goals spread over the museum (Fig.~\ref{fig:paths}) were sent one after the other with the Simple Commander API, starting from the pose reached before. After the tenth goal, a four-point waypoint route (Kitchen, Gallery, Wall, Home) was sent to the waypoint follower. This was repeated three times for each setting. For each goal the script logged the Nav2 result, the time to goal, the true path length, the length of the first global plan, and the number of recoveries. A goal was cancelled after 120~s and the route after 300~s, except in the first run at 0.25~m, which was stopped by hand. One second after the robot stopped, the final position error was measured as the distance between the \emph{ground-truth} pose and the goal. A goal counts as a success only if Nav2 reports success \emph{and} this true error is below 0.5~m; the second condition turned out to be necessary.
+
+For E5 only the inflation radius was changed, from 0.55~m to 0.25~m in both costmaps. The smaller value is just above the robot radius. The clearance of a path is the smallest distance between the true path of the robot centre and the nearest object between the floor and the top of the LiDAR, including objects below the LiDAR beam. The three runs at 0.55~m followed each other in one simulation, while each run at 0.25~m started in a new simulation, because a failed run left the robot lost.
+
+\section{Experiments and Results}
+\subsection{E1: robot model}
+The corrected model loads in Gazebo and RViz2 without errors. A positive \texttt{linear.x} moves the robot forward along $+x$, and a positive \texttt{angular.z} turns it to the left, so both joint axes and the left/right assignment are correct. The recorded tree contains the chain \texttt{map}$\to$\texttt{odom}$\to$\texttt{base\_footprint}$\to$\texttt{base\_link}$\to$\texttt{lidar} (through the two housing frames), as shown in Fig.~\ref{fig:tf}.
+
+\subsection{E2: odometry on a square}
+Table~\ref{tab:e2} gives the end-pose errors, and Fig.~\ref{fig:square} shows one run with each track width. With the supplied track width the robot believed that it had closed the square, but it was 1.46--1.51~m away from the start and turned by more than $50^\circ$. From~(\ref{eq:scale}) with $L_e=0.1786$~m, each commanded $90^\circ$ turn is really $90^\circ\times0.1532/0.1786=77.2^\circ$. After four turns the missing angle is $51.1^\circ$, close to the measured 52.8--54.1$^\circ$. The error is therefore almost completely explained by one wrong constant.
+
+With the calibrated track width the position error fell to 0.074~m at 0.1~m/s and 0.029~m at 0.2~m/s, which is 0.9\% and 0.4\% of the 8~m path. This is about 20 and 49 times smaller than before. The heading error fell to $3.5^\circ$ and $1.2^\circ$.
+
+\begin{table*}[!t]
+\input{tables/e2.tex}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig/e2_square.pdf}
+\caption{Square test at 0.2~m/s, first run: supplied track width (left) and calibrated track width (right). The robot starts at $(0,0)$ and drives clockwise.}
+\label{fig:square}
+\end{figure}
+
+\subsection{E3: two maps from one bag}
+Fig.~\ref{fig:maps} shows both maps after alignment with the true walls, Table~\ref{tab:e3} the overall quality, and Table~\ref{tab:walls} the three measured walls. Both methods produced complete and consistent maps, with no doubled walls. The mean distance from an occupied cell to the nearest true wall is less than half of one 0.05~m cell for slam\_toolbox and half a cell for Cartographer. All six wall lengths are correct within 0.07~m. Cartographer measured the lengths better, with errors of 0.01--0.03~m against 0.05--0.07~m for slam\_toolbox, whose walls are slightly thicker and so extend further at the ends. The straightness residuals of 0.02--0.03~m are at the level of one cell for both.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig/e3_maps.pdf}
+\caption{Occupied cells of the two maps built from the same bag, aligned with the true walls. The coloured line is the true path of the robot, sampled when a SLAM pose was logged.}
+\label{fig:maps}
+\end{figure*}
+
+\begin{table}[!t]
+\input{tables/e3.tex}
+\end{table}
+
+\begin{table}[!t]
+\input{tables/walls.tex}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig/e3_ate.pdf}
+\caption{Position error of the online SLAM pose after rigid alignment of the whole trajectory.}
+\label{fig:ate}
+\end{figure}
+
+Fig.~\ref{fig:ate} shows the error of the online pose. It stays bounded for both methods when the robot comes back to the south hall, so both closed the loop. The median error is 0.030~m for Cartographer and about half of that for slam\_toolbox. The Cartographer maximum of 1.33~m belongs to one isolated sample at 187~s, with a second one of 0.45~m at 118~s; the samples before and after are normal, and all others are below about 0.10~m. Cartographer used 13.7\% of one core and slam\_toolbox 5.0\%.
+
+slam\_toolbox was replayed twice. The mean wall error was 0.018 and 0.019~m and the RMS trajectory error 0.017 and 0.021~m, so the result is repeatable. Since it had the lower wall and trajectory errors, its map was used for navigation. The map used is the one from the first replay; the tables describe the second.
+
+\subsection{E4: ten goals and a waypoint route}
+Fig.~\ref{fig:costmap} shows the global costmap with a planned path, and Table~\ref{tab:e4} the results at the default inflation radius of 0.55~m. All 30 goals were reached without any recovery behaviour, and the waypoint route succeeded in all three runs. The mean true position error over all goals was 0.19~m, with a maximum of 0.35~m. The mean absolute heading error was 12.8$^\circ$, just inside the tolerance of 0.25~rad ($14.3^\circ$). The robot averaged 0.33--0.38~m/s on most legs, close to the limit of 0.40~m/s, because the turns at the start and end of each leg are short. The route took 162~s for 56.3~m.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.80\columnwidth]{fig/e4_rviz_costmap.jpg}
+\caption{RViz2 during the waypoint route at 0.55~m inflation: global costmap, planned path (red line) and AMCL particles (green).}
+\label{fig:costmap}
+\end{figure}
+
+\begin{table*}[!t]
+\input{tables/e4.tex}
+\end{table*}
+
+\subsection{E5: inflation radius}
+Table~\ref{tab:e5} and Fig.~\ref{fig:compare} compare the two inflation radii, and Fig.~\ref{fig:paths} shows one run with each. On goals 1--9 the smaller radius changed little: the paths were 1.0\% shorter and the time 0.6\% lower, and the final position error was the same within its spread. The clearance changed much more. On the legs to goals 3 and 4 it fell from about 0.45~m to less than 0.20~m, while the chassis itself is 0.15~m wide.
+
+The leg from goal 9 to goal 10 failed in all three runs at 0.25~m and in none at 0.55~m. In the two runs where this track was saved, the robot came to within 0.07~m of the corner of a display stand at $(6.5,-4.8)$ and was blocked there. Nav2 then ran recovery behaviours. In two of the three runs it finally reported \emph{success}, although the robot was really 8.2~m from the goal; in the third it reported a failure. The waypoint route that followed was not completed correctly in any of these runs. The first was stopped by hand with the robot lost, and the third failed. In the second, the robot freed itself and passed Kitchen and Gallery at a distance of more than 2.6~m; AMCL then recovered and the robot reached Wall and Home. The cause is discussed in Section~\ref{sec:disc}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.98\columnwidth]{fig/e4_paths.pdf}
+\caption{True paths of one run with each inflation radius, and the ten goals. Black: objects at LiDAR height. Grey: objects below it. The 0.25~m run is blocked at the display base near $(6.6,-4.9)$ after goal 9.}
+\label{fig:paths}
+\end{figure}
+
+\begin{table}[!t]
+\input{tables/e5.tex}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig/e5_compare.pdf}
+\caption{Time to goal and final position error for each goal (mean and standard deviation, successful goals only). Goal 10 was never reached at 0.25~m.}
+\label{fig:compare}
+\end{figure}
+
+\section{Discussion}
+\label{sec:disc}
+\subsection{Odometry}
+The supplied model shows how a small constant can dominate odometry. The track width was wrong by 14\%, every turn was wrong by the same share, and a square needs a full turn. Heading errors also become position errors that grow with the distance driven afterwards. A designer who looks only at \texttt{/odom} would not notice, because the odometry itself reports a perfect square; only an external reference reveals the error. The effective track was also 5\% larger than the CAD value, so CAD dimensions alone would leave about $18^\circ$ of error per full turn.
+
+After calibration the error was larger at 0.1~m/s than at 0.2~m/s. The slower run takes 105~s instead of 67~s, and the heading error seems to grow with time and not only with distance. A probable reason is slow creep of the mesh contacts under the wheels, which the encoders cannot see. With three runs per speed, and a spread at 0.2~m/s nearly as large as its mean, this explanation is not proven.
+
+\subsection{Mapping}
+Both methods were given good odometry and a LiDAR without added range noise, so small errors are expected. The difference between them is small compared with the cell size. slam\_toolbox accepts a scan only after 0.2~m of motion and matches it to a buffer of recent scans, which explains its low CPU use. Cartographer processes every scan, runs a correlative search and a Ceres refinement for each, and optimises submaps in the background, which costs almost three times as much. Its larger wall error is still about half a cell. The two parameter sets were not tuned to the same extent, so the results compare two reasonable configurations and not the best that each method can do.
+
+\subsection{Navigation and the invisible obstacle}
+The position error in E4 is mostly set by the goal checker. The controller may stop as soon as the \emph{estimated} pose is within 0.25~m of the goal, and it normally does so near the edge of this circle. The localisation error adds to this, which is why some true errors are above 0.25~m. A smaller tolerance would be the first change if a task needed better accuracy.
+
+The failures in E5 have a clear geometric cause. The display stand near $(5.3,-5.3)$ has a base that reaches to $y=-4.8$~m, but at the height of the LiDAR beam only its back panel at $y\approx-5.4$~m exists. The base is therefore missing from the map and from both costmaps, although it is high enough to stop the robot. With 0.55~m of inflation around the visible panel, the path keeps away from the panel far enough to miss the base, with about 0.3~m to spare. This is luck and not design. With 0.25~m the planner cuts the corner and the robot runs into the base. The wheels then keep turning while the robot does not move, so odometry reports motion that did not happen. AMCL follows this false motion, loses the true pose, and in two runs the estimated robot arrived at the goal while the real one did not.
+
+Two lessons follow. First, inflation is not only a comfort setting: it also covers what the sensor cannot see. The better solution is a sensor for low objects, such as a depth camera or bumper as a second costmap source, or a keep-out zone. Second, the success flag of Nav2 is only as good as the localisation behind it. A benchmark that counted only the flag would have reported 29 of 30 goals reached at 0.25~m instead of 27.
+
+\subsection{Limitations}
+The square was driven in one direction only, so unequal wheel diameters were not separated from the track error. The square and the mapping tour were driven by scripts and not by a human operator, which makes them repeatable but smoother than manual driving. $R$ and $L$ come from the CAD model and a simulated spin test; they were not measured on the physical robot. There were three repetitions per condition, the obstacles were static, and several simulations shared one computer. Part of the track data of the first 0.25~m run was lost, so its failure is known from the logged end pose and not from the path.
+
+\subsection{What changes on the real robot}
+On the real robot the encoder resolution, tyre compression, floor slip and motor dead band will increase the odometry error, and there is no ground truth. The same spin test can still be used, with a mark on the floor or the LiDAR as the reference. $L_e$ must be measured again, because it depends on the real tyre contact and not on a simulated mesh. The YDLIDAR has range noise and fails on glass and black surfaces, so walls will be thicker and loop closure harder. Low objects such as chair bases and door sills are common in a laboratory, so the larger inflation radius is the correct starting point.
+
+\section{Conclusion}
+\begin{enumerate}
+\item \emph{Model:} a URDF model with a correct TF tree was obtained after correcting a wheel joint, the track width, the odometry source and a missing frame.
+\item \emph{Odometry:} calibrating the effective track to 0.1786~m reduced the end-point error on a 2~m square from about 1.5~m to 0.03--0.07~m.
+\item \emph{Mapping:} both SLAM methods mapped the museum with a mean wall error of 0.025~m or less. slam\_toolbox was slightly more accurate overall and used about one third of the CPU time; Cartographer gave better wall lengths.
+\item \emph{Navigation:} with the default setting Nav2 reached all 30 goals with a mean true error of 0.19~m.
+\item \emph{Tuning:} reducing the inflation radius from 0.55 to 0.25~m saved only 1.0\% of path length and caused a repeatable collision with an object below the LiDAR beam.
+\end{enumerate}
+Future work is to repeat the calibration and the ten-goal test on the real robot, to add a sensor for low obstacles, and to detect wheel slip by comparing odometry with scan matching.
+
+\section*{Acknowledgment}
+\emph{Generative-AI declaration.} Claude (Anthropic), used through Claude Code, helped to a large extent with this work: it found and corrected the model faults, wrote the experiment and analysis scripts, ran the simulations on the author's computer, produced the figures and tables, and drafted the text of this report. All numbers and figures come from these simulation runs. The author is responsible for checking the content. The museum world and the original robot model were provided by the MEC786 course \cite{course}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
