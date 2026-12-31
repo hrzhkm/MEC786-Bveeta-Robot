@@ -9,6 +9,8 @@ from huggingface_hub import snapshot_download
 
 
 MODEL_REPO = "Scicom-intl/Tiny-Malaysian-STT-Transducer"
+# Pinned: with "main", every launch calls the Hub and refetches when upstream changes.
+MODEL_REVISION = "2468e86fe1110cf9ce546ec97a5923b30db9183e"
 MODEL_SUBDIR = "streaming/320ms"  # 160ms = faster, less accurate; 640ms = slower, more accurate
 SAMPLE_RATE = 16000
 
@@ -21,7 +23,9 @@ class SttNode(Node):
         self.audio_queue = queue.Queue()
 
         # Downloads once (~50 MB) to the Hugging Face cache, then reuses it.
-        d = snapshot_download(MODEL_REPO, allow_patterns=f"{MODEL_SUBDIR}/*") + f"/{MODEL_SUBDIR}"
+        d = snapshot_download(
+            MODEL_REPO, revision=MODEL_REVISION, allow_patterns=f"{MODEL_SUBDIR}/*"
+        ) + f"/{MODEL_SUBDIR}"
         self.recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=f"{d}/encoder.int8.onnx",
             decoder=f"{d}/decoder.int8.onnx",
